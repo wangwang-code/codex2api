@@ -200,6 +200,8 @@ type Handler struct {
 	// Agent Identity 导入互斥锁：串行化 runtime_id 的数据库查重与插入，
 	// 防止并发请求在“检查不存在”后同时建号。
 	agentIdentityImportMu sync.Mutex
+
+	gatekeeper *security.DashboardGatekeeper
 }
 
 type responseCacheSettingsStore interface {
@@ -1029,6 +1031,9 @@ func parseUsageChannel(c *gin.Context) string {
 // SetAPIKeyAuthCacheHandler connects management changes to proxy cache invalidation.
 func (h *Handler) SetAPIKeyAuthCacheHandler(handler *proxy.Handler) { h.authCacheProxy = handler }
 
+// SetDashboardGatekeeper 设置控制面板门禁
+func (h *Handler) SetDashboardGatekeeper(g *security.DashboardGatekeeper) { h.gatekeeper = g }
+
 // NewHandler 创建管理后台处理器
 func NewHandler(store *auth.Store, db *database.DB, tc cache.TokenCache, rl *proxy.RateLimiter, adminSecretEnv string) *Handler {
 	handler := &Handler{
@@ -1119,13 +1124,15 @@ func (h *Handler) RegisterRoutes(r *gin.Engine) {
 
 	// 首次初始化端点（无需鉴权，仅在系统未配置 ADMIN_SECRET 时可用）
 	// 这两个端点必须注册在 adminAuthMiddleware 之外，否则会被 fail-closed 拦截。
-	r.GET("/api/admin/bootstrap-status", h.GetBootstrapStatus)
-	r.POST("/api/admin/bootstrap", h.PostBootstrap)
+	// 同时挂载门禁中间件：面板关闭时 404。
+	r.GET("/api/admin/bootstrap-status", security.DashboardGateMiddleware(h.gatekeeper), h.GetBootstrapStatus)
+	r.POST("/api/admin/bootstrap", security.DashboardGateMiddleware(h.gatekeeper), h.PostBootstrap)
 	// Static, credential-free shell. Generated HTML is delivered by the parent via
 	// postMessage and remains in an opaque-origin sandbox, never stored by the server.
-	r.GET("/api/quality-test/preview", serveQualityTestPreview)
+	r.GET("/api/quality-test/preview", security.DashboardGateMiddleware(h.gatekeeper), serveQualityTestPreview)
 
 	api := r.Group("/api/admin")
+	api.Use(security.DashboardGateMiddleware(h.gatekeeper))
 	api.Use(h.adminAuthMiddleware())
 	api.Use(func(c *gin.Context) {
 		c.Next()

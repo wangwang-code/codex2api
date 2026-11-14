@@ -108,6 +108,8 @@ type Config struct {
 	CodexUpstreamTransport    string   // http|auto|ws，默认 http；USE_WEBSOCKET 作为旧开关兼容
 	TrustedProxies            []string // Gin 可信反向代理 CIDR/IP；默认信任回环与私有网段以兼容 Docker 反代，none/off/false/0 表示禁用
 	HostsOverride             string   // 全局强制 hosts 覆盖原始值（CODEX_HOSTS_OVERRIDE），空表示关闭
+	InternalControlToken      string   // 本地回环控制端点专用共享密钥（CODEX_INTERNAL_CONTROL_TOKEN / INTERNAL_CONTROL_TOKEN）
+	DashboardDefaultOpen      bool     // 控制面板是否默认开启（CODEX_DASHBOARD_DEFAULT_OPEN，默认 false 仅公网暴露 v1）
 }
 
 // applyTimezone 让 TZ 环境变量(含 .env 里的)真正作用于自然日限额等本地时间语义。
@@ -157,6 +159,11 @@ func Load(envPath string) (*Config, error) {
 		fmt.Sscanf(port, "%d", &cfg.Port)
 	}
 	cfg.AdminSecret = strings.TrimSpace(os.Getenv("ADMIN_SECRET"))
+	cfg.InternalControlToken = strings.TrimSpace(os.Getenv("CODEX_INTERNAL_CONTROL_TOKEN"))
+	if cfg.InternalControlToken == "" {
+		cfg.InternalControlToken = strings.TrimSpace(os.Getenv("INTERNAL_CONTROL_TOKEN"))
+	}
+	cfg.DashboardDefaultOpen = parseBoolEnv(os.Getenv("CODEX_DASHBOARD_DEFAULT_OPEN"))
 	cfg.AllowAnonymousV1 = parseBoolEnv(os.Getenv("CODEX_ALLOW_ANONYMOUS"))
 	cfg.APIKeyAuthCacheEnabled = true
 	if value := strings.TrimSpace(os.Getenv("CODEX_API_KEY_AUTH_CACHE_ENABLED")); value != "" {

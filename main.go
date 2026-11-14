@@ -365,6 +365,8 @@ func main() {
 	// 全局 RPM 限流器
 	rateLimiter := proxy.NewRateLimiter(settings.GlobalRPM)
 	adminHandler := admin.NewHandler(store, db, tc, rateLimiter, cfg.AdminSecret)
+	gatekeeper := security.NewDashboardGatekeeper(cfg.DashboardDefaultOpen, cfg.InternalControlToken)
+	adminHandler.SetDashboardGatekeeper(gatekeeper)
 	// 初始化 admin handler 的连接池设置跟踪
 	adminHandler.SetPoolSizes(settings.PgMaxConns, settings.RedisPoolSize)
 	store.SetUsageProbeFunc(adminHandler.ProbeUsageSnapshot)
@@ -501,6 +503,7 @@ func main() {
 	adminHandler.StartPromptIntelligence(backgroundCtx)
 	adminHandler.StartIntelligenceChecks(backgroundCtx, deviceCfg)
 	adminHandler.RegisterRoutes(r)
+	gatekeeper.RegisterInternalRoutes(r)
 
 	// 管理后台前端静态文件
 	subFS, err := fs.Sub(frontendFS, "frontend/dist")
@@ -595,11 +598,11 @@ func main() {
 			serveFrontend(c)
 		}
 
-		// 同时处理 /admin 和 /admin/*，避免依赖自动补斜杠重定向。
-		r.GET("/admin", serveFrontend)
-		r.GET("/admin/*filepath", serveFrontend)
-		r.HEAD("/admin", serveFrontend)
-		r.HEAD("/admin/*filepath", serveFrontend)
+		// 同时处理 /admin 和 /admin/*，避免依赖自动补斜杠重定向。挂载门禁中间件，闭门时 404。
+		r.GET("/admin", security.DashboardGateMiddleware(gatekeeper), serveFrontend)
+		r.GET("/admin/*filepath", security.DashboardGateMiddleware(gatekeeper), serveFrontend)
+		r.HEAD("/admin", security.DashboardGateMiddleware(gatekeeper), serveFrontend)
+		r.HEAD("/admin/*filepath", security.DashboardGateMiddleware(gatekeeper), serveFrontend)
 		r.GET("/key-usage", serveKeyUsageFrontend)
 		r.GET("/key-usage/*filepath", serveKeyUsageFrontend)
 		r.HEAD("/key-usage", serveKeyUsageFrontend)
@@ -614,8 +617,12 @@ func main() {
 		r.HEAD("/account-portal/*filepath", serveAccountPortalFrontend)
 	}
 
-	// 根路径重定向到管理后台（使用 302 避免浏览器永久缓存）
+	// 根路径重定向到管理后台（使用 302 避免浏览器永久缓存；门禁关闭时 404）
 	r.GET("/", func(c *gin.Context) {
+		if !gatekeeper.IsOpen() {
+			c.Status(http.StatusNotFound)
+			return
+		}
 		c.Redirect(http.StatusFound, "/admin/")
 	})
 
