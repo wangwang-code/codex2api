@@ -106,16 +106,20 @@ func testCodexKeepaliveSettings(t *testing.T, db *DB) {
 	if settings.CodexOAuthKeepaliveEnabled {
 		t.Fatal("keepalive must default off")
 	}
+	if settings.CodexForceRefreshIgnoreUncertain {
+		t.Fatal("force refresh ignore uncertain must default off")
+	}
 	for _, enabled := range []bool{true, false} {
 		settings.CodexOAuthKeepaliveEnabled = enabled
+		settings.CodexForceRefreshIgnoreUncertain = enabled
 		settings.PreservePromptFilterCustomPatterns = true
 		settings.PreservePromptFilterReviewAPIKey = true
 		if err := db.UpdateSystemSettings(ctx, settings); err != nil {
 			t.Fatal(err)
 		}
 		stored, err := db.GetSystemSettings(ctx)
-		if err != nil || stored.CodexOAuthKeepaliveEnabled != enabled {
-			t.Fatalf("keepalive setting lost: %v", err)
+		if err != nil || stored.CodexOAuthKeepaliveEnabled != enabled || stored.CodexForceRefreshIgnoreUncertain != enabled {
+			t.Fatalf("keepalive/force-refresh setting lost: %v", err)
 		}
 	}
 }
@@ -158,5 +162,44 @@ func TestCodexRefreshEncryptedAndPlaintextPeers(t *testing.T) {
 		if strings.Contains(raw, "rotated-rt") {
 			t.Fatal("rotated RT stored in plaintext")
 		}
+	}
+}
+
+func TestCodexRefreshIgnoreUncertain(t *testing.T) {
+	db, err := New("sqlite", filepath.Join(t.TempDir(), "ignore-uncertain.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	id, err := db.InsertAccountWithCredentials(ctx, "uncertain-account", map[string]any{"refresh_token": "rt-uncertain", "access_token": "old-at"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err := db.GetAccountByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstAttempt, err := db.BeginCodexRefresh(ctx, id, row.CredentialGeneration, "rt-uncertain")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.FailCodexRefresh(ctx, firstAttempt, "network timeout", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.BeginCodexRefreshWithOptions(ctx, id, row.CredentialGeneration, "rt-uncertain", false); !errors.Is(err, ErrCodexRefreshUncertain) {
+		t.Fatalf("expected ErrCodexRefreshUncertain, got %v", err)
+	}
+	forcedAttempt, err := db.BeginCodexRefreshWithOptions(ctx, id, row.CredentialGeneration, "rt-uncertain", true)
+	if err != nil {
+		t.Fatalf("expected forced refresh to bypass uncertain fence, got %v", err)
+	}
+	published, err := db.FinishCodexRefresh(ctx, forcedAttempt, map[string]any{
+		"access_token":  "new-at",
+		"refresh_token": "rt-new",
+		"expires_at":    time.Now().Add(time.Hour).Format(time.RFC3339),
+	})
+	if err != nil || len(published) != 1 || published[0] != id {
+		t.Fatalf("finish forced refresh failed: published=%v err=%v", published, err)
 	}
 }

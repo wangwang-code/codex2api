@@ -1669,6 +1669,7 @@
     "groupFilterHint": "点击分组可在「只看 → 屏蔽 → 取消」之间切换",
     "groupsNone": "暂无账号分组",
     "groupManage": "管理分组",
+    "forceRefreshIgnoreUncertain": "强制执行AT刷新，无视上次未确认的结果",
     "groupManageTitle": "账号分组管理",
     "groupCreate": "创建分组",
     "groupCreating": "创建中…",

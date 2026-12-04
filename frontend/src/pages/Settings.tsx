@@ -2592,6 +2592,7 @@ export default function Settings() {
 	    recovery_probe_interval_minutes: 30,
     lazy_mode: false,
     codex_oauth_keepalive_enabled: false,
+    codex_force_refresh_ignore_uncertain: false,
     pg_max_conns: 50,
     redis_pool_size: 30,
     auto_clean_unauthorized: false,

@@ -15,6 +15,12 @@ import (
 
 func (s *Store) GetCodexOAuthKeepalive() bool        { return s.codexOAuthKeepalive.Load() }
 func (s *Store) SetCodexOAuthKeepalive(enabled bool) { s.codexOAuthKeepalive.Store(enabled) }
+func (s *Store) GetCodexForceRefreshIgnoreUncertain() bool {
+	return s.codexForceRefreshIgnoreUncertain.Load()
+}
+func (s *Store) SetCodexForceRefreshIgnoreUncertain(enabled bool) {
+	s.codexForceRefreshIgnoreUncertain.Store(enabled)
+}
 
 // Refresh cancellation is allowed while waiting, but not after consuming a
 // rotating RT. Persist before publishing, and retry the persistence operation
@@ -85,7 +91,7 @@ func (s *Store) refreshCodexAccount(ctx context.Context, acc *Account, force boo
 	var attempt *database.CodexRefreshAttempt
 	if rt != "" && s.db != nil {
 		var err error
-		attempt, err = s.db.BeginCodexRefresh(ctx, dbID, generation, rt)
+		attempt, err = s.db.BeginCodexRefreshWithOptions(ctx, dbID, generation, rt, s.GetCodexForceRefreshIgnoreUncertain())
 		if err != nil {
 			if errors.Is(err, database.ErrCodexRefreshUncertain) {
 				s.MarkError(acc, err.Error())

@@ -9356,6 +9356,7 @@ type settingsResponse struct {
 	RecoveryProbeIntervalMinutes        int    `json:"recovery_probe_interval_minutes"`
 	LazyMode                            bool   `json:"lazy_mode"`
 	CodexOAuthKeepaliveEnabled          bool   `json:"codex_oauth_keepalive_enabled"`
+	CodexForceRefreshIgnoreUncertain    bool   `json:"codex_force_refresh_ignore_uncertain"`
 	ProxyURL                            string `json:"proxy_url"`
 	PgMaxConns                          int    `json:"pg_max_conns"`
 	RedisPoolSize                       int    `json:"redis_pool_size"`
@@ -9555,6 +9556,7 @@ type updateSettingsReq struct {
 	RecoveryProbeIntervalMinutes        *int                             `json:"recovery_probe_interval_minutes"`
 	LazyMode                            *bool                            `json:"lazy_mode"`
 	CodexOAuthKeepaliveEnabled          *bool                            `json:"codex_oauth_keepalive_enabled"`
+	CodexForceRefreshIgnoreUncertain    *bool                            `json:"codex_force_refresh_ignore_uncertain"`
 	ProxyURL                            *string                          `json:"proxy_url"`
 	PgMaxConns                          *int                             `json:"pg_max_conns"`
 	RedisPoolSize                       *int                             `json:"redis_pool_size"`
@@ -10395,6 +10397,7 @@ func (h *Handler) GetSettings(c *gin.Context) {
 		RecoveryProbeIntervalMinutes:        h.store.GetRecoveryProbeIntervalMinutes(),
 		LazyMode:                            h.store.GetLazyMode(),
 		CodexOAuthKeepaliveEnabled:          h.store.GetCodexOAuthKeepalive(),
+		CodexForceRefreshIgnoreUncertain:    h.store.GetCodexForceRefreshIgnoreUncertain(),
 		ProxyURL:                            h.store.GetProxyURL(),
 		PgMaxConns:                          h.pgMaxConns,
 		RedisPoolSize:                       h.redisPoolSize,
@@ -11064,6 +11067,9 @@ func (h *Handler) UpdateSettings(c *gin.Context) {
 
 	if req.CodexOAuthKeepaliveEnabled != nil {
 		h.store.SetCodexOAuthKeepalive(*req.CodexOAuthKeepaliveEnabled)
+	}
+	if req.CodexForceRefreshIgnoreUncertain != nil {
+		h.store.SetCodexForceRefreshIgnoreUncertain(*req.CodexForceRefreshIgnoreUncertain)
 	}
 	if req.LazyMode != nil {
 		h.store.SetLazyMode(*req.LazyMode)
@@ -11969,6 +11975,7 @@ func (h *Handler) UpdateSettings(c *gin.Context) {
 		RecoveryProbeIntervalMinutes:        h.store.GetRecoveryProbeIntervalMinutes(),
 		LazyMode:                            h.store.GetLazyMode(),
 		CodexOAuthKeepaliveEnabled:          h.store.GetCodexOAuthKeepalive(),
+		CodexForceRefreshIgnoreUncertain:    h.store.GetCodexForceRefreshIgnoreUncertain(),
 		ProxyURL:                            h.store.GetProxyURL(),
 		PgMaxConns:                          h.pgMaxConns,
 		RedisPoolSize:                       h.redisPoolSize,
@@ -12318,6 +12325,7 @@ func (h *Handler) UpdateSettings(c *gin.Context) {
 		RecoveryProbeIntervalMinutes:        h.store.GetRecoveryProbeIntervalMinutes(),
 		LazyMode:                            h.store.GetLazyMode(),
 		CodexOAuthKeepaliveEnabled:          h.store.GetCodexOAuthKeepalive(),
+		CodexForceRefreshIgnoreUncertain:    h.store.GetCodexForceRefreshIgnoreUncertain(),
 		ProxyURL:                            h.store.GetProxyURL(),
 		PgMaxConns:                          h.pgMaxConns,
 		RedisPoolSize:                       h.redisPoolSize,

@@ -87,6 +87,13 @@ func (db *DB) codexRefreshRows(ctx context.Context, tx *sql.Tx, rt string) ([]Ac
 // BeginCodexRefresh records intent before the first OAuth request. All routes
 // with the same RT, including disabled routes absent from runtime, participate.
 func (db *DB) BeginCodexRefresh(ctx context.Context, accountID, generation int64, rt string) (*CodexRefreshAttempt, error) {
+	return db.BeginCodexRefreshWithOptions(ctx, accountID, generation, rt, false)
+}
+
+// BeginCodexRefreshWithOptions records intent before the first OAuth request.
+// When ignoreUncertain is true, any previous unconfirmed attempt for the same
+// RT is replaced instead of returning ErrCodexRefreshUncertain.
+func (db *DB) BeginCodexRefreshWithOptions(ctx context.Context, accountID, generation int64, rt string, ignoreUncertain bool) (*CodexRefreshAttempt, error) {
 	rt = strings.TrimSpace(rt)
 	if rt == "" {
 		return nil, errors.New("refresh_token 为空")
@@ -99,17 +106,24 @@ func (db *DB) BeginCodexRefresh(ctx context.Context, accountID, generation int64
 			return err
 		}
 		defer tx.Rollback()
-		res, err := tx.ExecContext(ctx, `INSERT INTO codex_oauth_refresh_attempts(rt_fingerprint, attempt_id, started_at)
-			VALUES ($1,$2,$3) ON CONFLICT(rt_fingerprint) DO NOTHING`, attempt.Fingerprint, attempt.ID, time.Now().Unix())
+		query := `INSERT INTO codex_oauth_refresh_attempts(rt_fingerprint, attempt_id, started_at)
+			VALUES ($1,$2,$3) ON CONFLICT(rt_fingerprint) DO NOTHING`
+		if ignoreUncertain {
+			query = `INSERT INTO codex_oauth_refresh_attempts(rt_fingerprint, attempt_id, started_at)
+				VALUES ($1,$2,$3) ON CONFLICT(rt_fingerprint) DO UPDATE SET attempt_id = EXCLUDED.attempt_id, started_at = EXCLUDED.started_at`
+		}
+		res, err := tx.ExecContext(ctx, query, attempt.Fingerprint, attempt.ID, time.Now().Unix())
 		if err != nil {
 			return err
 		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			return ErrCodexRefreshUncertain
+		if !ignoreUncertain {
+			n, err := res.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return ErrCodexRefreshUncertain
+			}
 		}
 		rows, err := db.codexRefreshRows(ctx, tx, rt)
 		if err != nil {

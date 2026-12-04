@@ -3951,6 +3951,7 @@ type Store struct {
 	autoCleanExpired                   atomic.Bool
 	lazyMode                           atomic.Bool
 	codexOAuthKeepalive                atomic.Bool
+	codexForceRefreshIgnoreUncertain   atomic.Bool
 	autoCleanupBatch                   atomic.Bool
 	maxRetries                         atomic.Int64 // 请求失败最大重试次数（换号重试）
 	maxRateLimitRetries                atomic.Int64 // 429 最大换号重试次数
@@ -4777,6 +4778,7 @@ func NewStore(db *database.DB, tc cache.TokenCache, settings *database.SystemSet
 	s.autoCleanExpired.Store(settings.AutoCleanExpired)
 	s.lazyMode.Store(settings.LazyMode)
 	s.codexOAuthKeepalive.Store(settings.CodexOAuthKeepaliveEnabled)
+	s.codexForceRefreshIgnoreUncertain.Store(settings.CodexForceRefreshIgnoreUncertain)
 	retries := int64(settings.MaxRetries)
 	if retries <= 0 {
 		retries = 2 // 默认重试 2 次

@@ -1671,6 +1671,7 @@
     "groupFilterHint": "Click a group to cycle: only → hide → off",
     "groupsNone": "No account groups",
     "groupManage": "Manage Groups",
+    "forceRefreshIgnoreUncertain": "Force AT refresh, ignoring previous unconfirmed result",
     "groupManageTitle": "Account Group Management",
     "groupCreate": "Create Group",
     "groupCreating": "Creating…",

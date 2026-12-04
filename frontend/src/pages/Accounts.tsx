@@ -2292,6 +2292,7 @@ export default function Accounts() {
     [proxyPool, allGroups, proxyPoolEnabled, globalProxyURL, resinEnabled],
   );
   const [lazyMode, setLazyMode] = useState(false);
+  const [forceRefreshIgnoreUncertain, setForceRefreshIgnoreUncertain] = useState(false);
   const [accountPortalEnabled, setAccountPortalEnabled] = useState(false);
   const [panelPendingCount, setPanelPendingCount] = useState(0);
   const [grokSelfServicePending, setGrokSelfServicePending] = useState(0);
@@ -2881,6 +2882,7 @@ export default function Accounts() {
         setProxyPoolEnabled(Boolean(settings.proxy_pool_enabled));
         setGlobalProxyURL((settings.proxy_url ?? "").trim());
         setResinEnabled(Boolean(settings.codex_egress?.resin_enabled));
+        setForceRefreshIgnoreUncertain(Boolean(settings.codex_force_refresh_ignore_uncertain));
       })
       .catch(() => undefined);
     return () => { cancelled = true; };
@@ -7371,6 +7373,22 @@ export default function Accounts() {
                   <FolderOpen className="size-3.5 shrink-0" />
                   <span className="truncate">{t("accounts.groupManage")}</span>
                 </Button>
+                <label className="inline-flex w-full cursor-pointer select-none items-center gap-1.5 rounded-md border border-border/70 bg-background/60 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted/60 sm:w-auto">
+                  <input
+                    type="checkbox"
+                    className="size-3.5 cursor-pointer accent-primary"
+                    checked={forceRefreshIgnoreUncertain}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setForceRefreshIgnoreUncertain(next);
+                      void api.updateSettings({ codex_force_refresh_ignore_uncertain: next }).catch((err) => {
+                        setForceRefreshIgnoreUncertain(!next);
+                        showToast(getErrorMessage(err), "error");
+                      });
+                    }}
+                  />
+                  <span>{t("accounts.forceRefreshIgnoreUncertain")}</span>
+                </label>
               </div>
 
               {!isPersonalMode && (

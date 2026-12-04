@@ -2174,6 +2174,7 @@ export interface SystemSettings {
 	  recovery_probe_interval_minutes: number
   lazy_mode: boolean
   codex_oauth_keepalive_enabled: boolean
+  codex_force_refresh_ignore_uncertain: boolean
   proxy_url?: string
   pg_max_conns: number
   redis_pool_size: number
