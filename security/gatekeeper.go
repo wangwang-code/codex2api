@@ -160,6 +160,7 @@ func (g *DashboardGatekeeper) RegisterInternalRoutes(r *gin.Engine) {
 		c.JSON(http.StatusOK, gin.H{
 			"ok":                true,
 			"enabled":           isOpen,
+			"dashboard_active":  isOpen,
 			"expires_at":        exp,
 			"remaining_seconds": rem,
 		})

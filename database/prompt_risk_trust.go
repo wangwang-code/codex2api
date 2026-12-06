@@ -88,9 +88,10 @@ type PromptRiskTrustAdaptiveOptions struct {
 }
 
 type PromptRiskTrustPolicyQuery struct {
-	Page     int
-	PageSize int
-	Status   string
+	Page        int
+	PageSize    int
+	SubjectType string
+	Status      string
 	Query    string
 }
 
@@ -243,8 +244,8 @@ func normalizePromptRiskTrustInput(input PromptRiskTrustPolicyInput) (PromptRisk
 	if input.ValidUntil.IsZero() || !input.ValidUntil.After(time.Now().UTC()) {
 		return input, errors.New("valid_until must be in the future")
 	}
-	if input.ValidUntil.After(time.Now().UTC().Add(30 * 24 * time.Hour)) {
-		return input, errors.New("adaptive trust cannot exceed 30 days")
+	if input.ValidUntil.After(time.Now().UTC().Add(3650 * 24 * time.Hour)) {
+		return input, errors.New("adaptive trust cannot exceed 3650 days")
 	}
 	if input.Reason == "" {
 		return input, errors.New("reason is required")
@@ -377,6 +378,10 @@ func (db *DB) ListPromptRiskTrustPolicies(ctx context.Context, query PromptRiskT
 	}
 	clauses := []string{"1=1"}
 	args := []any{}
+	if subjectType := strings.TrimSpace(query.SubjectType); subjectType != "" && subjectType != "all" {
+		args = append(args, subjectType)
+		clauses = append(clauses, fmt.Sprintf("subject_type=$%d", len(args)))
+	}
 	if status := strings.TrimSpace(query.Status); status != "" && status != "all" {
 		args = append(args, status)
 		clauses = append(clauses, fmt.Sprintf("status=$%d", len(args)))

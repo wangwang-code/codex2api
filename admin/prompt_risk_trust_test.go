@@ -166,3 +166,54 @@ func TestPromptRiskTrustProvisionalDoesNotShorten(t *testing.T) {
 		t.Fatalf("来源被改回 %q", policy.Source)
 	}
 }
+
+func TestPromptRiskTrustAPIKeyWithoutEventsAndLongDuration(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := newTestAdminDB(t)
+	h := &Handler{db: db}
+
+	keyRec := callModelRequestKeyMutation(t, h, http.MethodPost, 0, map[string]any{
+		"name": "shaft-998877",
+		"key":  "sk-test-998877-0123456789abcdef",
+	})
+	if keyRec.Code != http.StatusCreated && keyRec.Code != http.StatusOK {
+		t.Fatalf("create api key status=%d body=%s", keyRec.Code, keyRec.Body.String())
+	}
+	var created struct {
+		ID int64 `json:"id"`
+	}
+	if err := json.Unmarshal(keyRec.Body.Bytes(), &created); err != nil || created.ID <= 0 {
+		t.Fatalf("decode created api key=%s err=%v", keyRec.Body.String(), err)
+	}
+
+	router := gin.New()
+	router.PUT("/api/admin/prompt-policy/risk-profiles/:subject_type/:subject_key/trust", h.UpsertPromptRiskTrustPolicy)
+	router.GET("/api/admin/prompt-policy/trust-policies", h.ListPromptRiskTrustPolicies)
+
+	// 90 天 = 2160 小时（超过原来的 30 天上限），且该 key 没有任何 prompt_risk_events 记录。
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPut, "/api/admin/prompt-policy/risk-profiles/api_key/"+strings.TrimSpace(jsonNumber(created.ID))+"/trust",
+		strings.NewReader(`{"duration_hours":2160,"risk_threshold":35,"reason":"pixshaft 付费用户按订阅时长授信","source":"provisional"}`))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"active"`) {
+		t.Fatalf("grant without events status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	listed := httptest.NewRecorder()
+	router.ServeHTTP(listed, httptest.NewRequest(http.MethodGet, "/api/admin/prompt-policy/trust-policies?subject_type=api_key&status=active", nil))
+	if listed.Code != http.StatusOK {
+		t.Fatalf("list trust policies status=%d body=%s", listed.Code, listed.Body.String())
+	}
+	var listResp struct {
+		Policies []database.PromptRiskTrustPolicy `json:"policies"`
+		Total    int                              `json:"total"`
+	}
+	if err := json.Unmarshal(listed.Body.Bytes(), &listResp); err != nil || listResp.Total != 1 || len(listResp.Policies) != 1 {
+		t.Fatalf("listResp=%s err=%v", listed.Body.String(), err)
+	}
+	hours := listResp.Policies[0].ValidUntil.Sub(time.Now().UTC()).Hours()
+	if hours < 2159 || hours > 2161 {
+		t.Fatalf("expected ~2160h trust duration, got %.1fh", hours)
+	}
+}

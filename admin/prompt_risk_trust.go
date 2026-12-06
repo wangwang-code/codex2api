@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -112,8 +113,8 @@ func (h *Handler) UpsertPromptRiskTrustPolicy(c *gin.Context) {
 	if req.DurationHours <= 0 {
 		req.DurationHours = 24
 	}
-	if req.DurationHours > 30*24 {
-		writeError(c, http.StatusBadRequest, "自适应可信期限不能超过 30 天")
+	if req.DurationHours > 3650*24 {
+		writeError(c, http.StatusBadRequest, "自适应可信期限不能超过 3650 天")
 		return
 	}
 	if req.RiskThreshold <= 0 {
@@ -126,6 +127,20 @@ func (h *Handler) UpsertPromptRiskTrustPolicy(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
 	profile, err := h.db.GetPromptRiskProfile(ctx, subjectType, subjectKey)
+	if errors.Is(err, sql.ErrNoRows) && subjectType == database.PromptRiskSubjectAPIKey {
+		if keyID, parseErr := strconv.ParseInt(subjectKey, 10, 64); parseErr == nil && keyID > 0 {
+			if apiKey, keyErr := h.db.GetAPIKeyByID(ctx, keyID); keyErr == nil && apiKey != nil {
+				profile = &database.PromptRiskProfile{
+					SubjectType: subjectType,
+					SubjectKey:  subjectKey,
+					APIKeyID:    apiKey.ID,
+					APIKeyName:  apiKey.Name,
+					RiskLevel:   database.PromptRiskLevelObserved,
+				}
+				err = nil
+			}
+		}
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		writeError(c, http.StatusNotFound, "人员画像不存在")
 		return
@@ -202,4 +217,34 @@ func (h *Handler) RevokePromptRiskTrustPolicy(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"policy": policy})
+}
+
+func (h *Handler) ListPromptRiskTrustPolicies(c *gin.Context) {
+	page := positiveQueryInt(c, "page", 1)
+	pageSize := positiveQueryInt(c, "page_size", 50)
+	subjectType := strings.TrimSpace(c.Query("subject_type"))
+	status := strings.TrimSpace(c.Query("status"))
+	q := strings.TrimSpace(c.Query("q"))
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+	policies, total, err := h.db.ListPromptRiskTrustPolicies(ctx, database.PromptRiskTrustPolicyQuery{
+		Page:        page,
+		PageSize:    pageSize,
+		SubjectType: subjectType,
+		Status:      status,
+		Query:       q,
+	})
+	if err != nil {
+		writeInternalError(c, err)
+		return
+	}
+	if policies == nil {
+		policies = []*database.PromptRiskTrustPolicy{}
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"policies":  policies,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+	})
 }
