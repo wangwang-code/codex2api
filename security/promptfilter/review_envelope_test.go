@@ -77,4 +77,7 @@ func TestReviewSendsUnwrappedTextToExecutor(t *testing.T) {
 	if fake.lastEffort != "none" {
 		t.Fatalf("reasoning effort handed to executor = %q, want none", fake.lastEffort)
 	}
+	if !strings.Contains(joined, "content to be translated") {
+		t.Fatalf("review system prompt missing translation content boundary: %s", joined)
+	}
 }
