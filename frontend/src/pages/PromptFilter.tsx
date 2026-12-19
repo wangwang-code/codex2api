@@ -142,6 +142,7 @@ type AdaptiveReviewFormConfig = {
   min_observation_hours: number
   sample_percent: number
   force_review_interval_minutes: number
+  trusted_ignore_r18: boolean
 }
 
 type RecommendedProtectionStrength = 'monitor' | 'block'
@@ -217,6 +218,7 @@ function parseAdaptiveReview(value: AdvancedConfigObject): AdaptiveReviewFormCon
     min_observation_hours: typeof raw.min_observation_hours === 'number' && raw.min_observation_hours > 0 ? raw.min_observation_hours : 24,
     sample_percent: typeof raw.sample_percent === 'number' && raw.sample_percent >= 0 ? raw.sample_percent : 5,
     force_review_interval_minutes: typeof raw.force_review_interval_minutes === 'number' && raw.force_review_interval_minutes > 0 ? raw.force_review_interval_minutes : 360,
+    trusted_ignore_r18: raw.trusted_ignore_r18 === true,
   }
 }
 
@@ -2983,6 +2985,7 @@ function OverviewView({
     advancedProtection.output.enabled ? t('promptFilter.enabledFeatures.output') : null,
     advancedProtection.intelligence.enabled ? t('promptFilter.enabledFeatures.intelligence') : null,
     adaptiveReview.enabled ? t('promptFilter.enabledFeatures.adaptiveReview') : null,
+    adaptiveReview.trusted_ignore_r18 ? t('promptFilter.enabledFeatures.trustedIgnoreR18') : null,
   ].filter((label): label is string => Boolean(label))
   const updateProtectionStrategy = (value: string) => {
     setForm((current) => value === 'off'
@@ -3039,6 +3042,16 @@ function OverviewView({
         ]
       : [{ path: ['adaptive_review', 'enabled'], value: false }]
     const patched = patchAdvancedConfigDocument(form.prompt_filter_advanced_config, patches)
+    if (!patched.ok) {
+      showToast(t('promptFilter.advancedConfigInvalidSave'), 'error')
+      return
+    }
+    setForm((current) => ({ ...current, prompt_filter_advanced_config: patched.serialized }))
+  }
+  const updateAdaptiveReviewTrustedIgnoreR18 = (enabled: boolean) => {
+    const patched = patchAdvancedConfigDocument(form.prompt_filter_advanced_config, [
+      { path: ['adaptive_review', 'trusted_ignore_r18'], value: enabled },
+    ])
     if (!patched.ok) {
       showToast(t('promptFilter.advancedConfigInvalidSave'), 'error')
       return
@@ -3316,6 +3329,25 @@ function OverviewView({
                 {adaptiveReview.enabled ? <Badge className="mt-2" variant="secondary">{t('promptFilter.adaptiveReview.activeBadge')}</Badge> : null}
               </div>
               <div className="rounded-lg border bg-background/80 p-3 sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                      {t('promptFilter.adaptiveReview.trustedIgnoreR18Title')}
+                      <Badge variant={adaptiveReview.trusted_ignore_r18 ? 'default' : 'outline'}>
+                        {adaptiveReview.trusted_ignore_r18 ? t('common.enabled') : t('common.disabled')}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">{t('promptFilter.adaptiveReview.trustedIgnoreR18Description')}</p>
+                  </div>
+                  <Switch
+                    aria-label={t('promptFilter.adaptiveReview.trustedIgnoreR18Title')}
+                    checked={adaptiveReview.trusted_ignore_r18}
+                    disabled={!form.prompt_filter_review_enabled}
+                    onCheckedChange={updateAdaptiveReviewTrustedIgnoreR18}
+                  />
+                </div>
+              </div>
+              <div className="rounded-lg border bg-background/80 p-3 sm:col-span-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs text-muted-foreground">{t('promptFilter.enabledFeaturesTitle')}</div>
                   <Badge variant="outline">{t('promptFilter.reviewKeyCount', { count: reviewKeyCount })}</Badge>
@@ -3434,13 +3466,27 @@ function OverviewView({
 
               {reviewSettingsOpen ? (
                 <div className="mt-4 space-y-4 border-t pt-4">
-                  <div className="flex items-start justify-between gap-4 rounded-lg border border-primary/15 bg-primary/[0.04] p-4">
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold">{t('promptFilter.adaptiveReview.title')}</div>
-                      <p className="mt-1 text-xs leading-5 text-muted-foreground">{t('promptFilter.adaptiveReview.description')}</p>
-                      <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{t('promptFilter.adaptiveReview.defaults', { minClean: adaptiveReview.min_clean_reviews, hours: adaptiveReview.min_observation_hours, sample: adaptiveReview.sample_percent, forceHours: Math.ceil(adaptiveReview.force_review_interval_minutes / 60) })}</p>
+                  <div className="rounded-lg border border-primary/15 bg-primary/[0.04] p-4">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold">{t('promptFilter.adaptiveReview.title')}</div>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">{t('promptFilter.adaptiveReview.description')}</p>
+                        <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{t('promptFilter.adaptiveReview.defaults', { minClean: adaptiveReview.min_clean_reviews, hours: adaptiveReview.min_observation_hours, sample: adaptiveReview.sample_percent, forceHours: Math.ceil(adaptiveReview.force_review_interval_minutes / 60) })}</p>
+                      </div>
+                      <Switch checked={adaptiveReview.enabled} disabled={!form.prompt_filter_review_enabled} onCheckedChange={updateAdaptiveReview} />
                     </div>
-                    <Switch checked={adaptiveReview.enabled} disabled={!form.prompt_filter_review_enabled} onCheckedChange={updateAdaptiveReview} />
+                    <div className="mt-4 flex items-start justify-between gap-4 border-t border-primary/10 pt-4">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold">{t('promptFilter.adaptiveReview.trustedIgnoreR18Title')}</div>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">{t('promptFilter.adaptiveReview.trustedIgnoreR18Description')}</p>
+                      </div>
+                      <Switch
+                        aria-label={t('promptFilter.adaptiveReview.trustedIgnoreR18Title')}
+                        checked={adaptiveReview.trusted_ignore_r18}
+                        disabled={!form.prompt_filter_review_enabled}
+                        onCheckedChange={updateAdaptiveReviewTrustedIgnoreR18}
+                      />
+                    </div>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-3">
                     <Field label={t('promptFilter.reviewBaseUrl')}>

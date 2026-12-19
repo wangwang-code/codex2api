@@ -104,7 +104,7 @@ func (h *Handler) applyPromptRisk(c *gin.Context, verdict promptfilter.Verdict, 
 		return verdict
 	}
 	risk := cfg.Advanced.Risk
-	if verdict.Reviewed && !verdict.ReviewFlagged {
+	if verdict.Reviewed && (!verdict.ReviewFlagged || verdict.ReviewIgnoredR18) {
 		return verdict
 	}
 	if !shouldAccumulatePromptRisk(verdict) {

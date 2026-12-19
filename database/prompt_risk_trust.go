@@ -32,6 +32,7 @@ const (
 	PromptRiskTrustEventExpired       = "expired"
 	PromptRiskTrustEventBypassUsed    = "bypass_used"
 	PromptRiskTrustEventModelReviewed = "model_reviewed"
+	PromptRiskTrustEventR18Ignored    = "r18_ignored"
 	PromptRiskTrustEventEvaluated     = "evaluated"
 )
 
@@ -92,7 +93,7 @@ type PromptRiskTrustPolicyQuery struct {
 	PageSize    int
 	SubjectType string
 	Status      string
-	Query    string
+	Query       string
 }
 
 var promptRiskTrustSchemaMu sync.Mutex
@@ -746,6 +747,18 @@ func (db *DB) RecordPromptRiskTrustBypass(ctx context.Context, policyID int64, s
 }
 
 func (db *DB) RecordPromptRiskTrustModelReview(ctx context.Context, policyID int64, subjectType, subjectKey, requestIDHash string) error {
+	return db.recordPromptRiskTrustReviewOutcome(ctx, policyID, subjectType, subjectKey, PromptRiskTrustEventModelReviewed, "周期抽检模型复核通过", requestIDHash, false)
+}
+
+// RecordPromptRiskTrustR18Ignored records a completed model review whose only
+// blocking evidence was an explicit R18 flag waived by the trusted-subject
+// policy. It advances the forced-review clock and bypass counters so the
+// subject does not re-enter full review on every R18 request.
+func (db *DB) RecordPromptRiskTrustR18Ignored(ctx context.Context, policyID int64, subjectType, subjectKey, requestIDHash string) error {
+	return db.recordPromptRiskTrustReviewOutcome(ctx, policyID, subjectType, subjectKey, PromptRiskTrustEventR18Ignored, "已授信主体忽略 R18 模型复核命中", requestIDHash, true)
+}
+
+func (db *DB) recordPromptRiskTrustReviewOutcome(ctx context.Context, policyID int64, subjectType, subjectKey, eventType, reason, requestIDHash string, countBypass bool) error {
 	if err := db.ensurePromptRiskTrustTables(ctx); err != nil {
 		return err
 	}
@@ -754,7 +767,11 @@ func (db *DB) RecordPromptRiskTrustModelReview(ctx context.Context, policyID int
 		return err
 	}
 	defer tx.Rollback()
-	result, err := tx.ExecContext(ctx, `UPDATE prompt_risk_trust_policies SET model_review_count=model_review_count+1, last_model_review_at=CURRENT_TIMESTAMP WHERE id=$1 AND status='active'`, policyID)
+	updateSQL := `UPDATE prompt_risk_trust_policies SET model_review_count=model_review_count+1, last_model_review_at=CURRENT_TIMESTAMP WHERE id=$1 AND status='active'`
+	if countBypass {
+		updateSQL = `UPDATE prompt_risk_trust_policies SET model_review_count=model_review_count+1, last_model_review_at=CURRENT_TIMESTAMP, bypass_count=bypass_count+1, last_bypass_at=CURRENT_TIMESTAMP WHERE id=$1 AND status='active'`
+	}
+	result, err := tx.ExecContext(ctx, updateSQL, policyID)
 	if err != nil {
 		return err
 	}
@@ -765,7 +782,7 @@ func (db *DB) RecordPromptRiskTrustModelReview(ctx context.Context, policyID int
 	if updated == 0 {
 		return tx.Commit()
 	}
-	if err := insertPromptRiskTrustEvent(ctx, tx, policyID, subjectType, subjectKey, PromptRiskTrustEventModelReviewed, "周期抽检模型复核通过", 0, PromptRiskLevelLow, requestIDHash); err != nil {
+	if err := insertPromptRiskTrustEvent(ctx, tx, policyID, subjectType, subjectKey, eventType, reason, 0, PromptRiskLevelLow, requestIDHash); err != nil {
 		return err
 	}
 	return tx.Commit()

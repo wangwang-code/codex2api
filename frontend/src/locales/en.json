@@ -3103,6 +3103,7 @@
           "expired": "Expired",
           "bypass_used": "Clean request skipped synchronous review",
           "model_reviewed": "Periodic model review passed",
+          "r18_ignored": "Trusted subject ignored R18 review flag",
           "evaluated": "Periodic evaluation"
         }
       },
@@ -3184,7 +3185,9 @@
       "title": "Adaptive model review",
       "description": "New identities receive full review. Signed people with sustained low risk automatically reduce synchronous model calls. Local rules and session correlation always run; a hit, CY, or rising risk restores full review immediately.",
       "defaults": "Current policy: {{minClean}} clean reviews across {{hours}} hours, {{sample}}% sampling, and at least one forced model review every {{forceHours}} hours.",
-      "activeBadge": "Adaptive review for low-risk people"
+      "activeBadge": "Adaptive review for low-risk people",
+      "trustedIgnoreR18Title": "Trusted subjects ignore R18 review flags",
+      "trustedIgnoreR18Description": "When enabled, subjects with an active trust policy (manual, provisional, or automatic) may continue translation requests even when the model review explicitly flags R18. Local rules, terminal blocks, and non-R18 flags still apply."
     },
     "expertSettingsSummary": "Runtime and compatibility settings",
     "advancedFeatureCount": "{{count}} runtime features enabled",
@@ -3199,7 +3202,8 @@
       "attachment": "Attachment parsing",
       "output": "Streaming output scanning",
       "intelligence": "Rule intelligence jobs",
-      "adaptiveReview": "Adaptive model review"
+      "adaptiveReview": "Adaptive model review",
+      "trustedIgnoreR18": "Trusted R18 review bypass"
     },
     "reviewKeyCount": "{{count}} review keys",
     "applyRecommended": "Apply recommended full protection",

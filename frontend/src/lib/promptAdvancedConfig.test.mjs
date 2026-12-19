@@ -358,3 +358,19 @@ test('adaptive model review is a single switch with an explicit low-latency safe
   assert.match(zh.promptFilter.adaptiveReview.description, /新用户先完整复核/)
   assert.match(zh.promptFilter.adaptiveReview.defaults, /\{\{minClean\}\} 次.*\{\{hours\}\} 小时.*\{\{sample\}\}%.*\{\{forceHours\}\} 小时/)
 })
+
+test('trusted subjects expose an R18 review bypass switch in the panel', () => {
+  const source = readFileSync(new URL('../pages/PromptFilter.tsx', import.meta.url), 'utf8')
+  const locales = ['en', 'zh', 'zh-TW'].map((name) => JSON.parse(readFileSync(new URL(`../locales/${name}.json`, import.meta.url), 'utf8')))
+  assert.match(source, /\['adaptive_review', 'trusted_ignore_r18'\]/)
+  assert.match(source, /adaptiveReview\.trusted_ignore_r18/)
+  assert.match(source, /aria-label=\{t\('promptFilter\.adaptiveReview\.trustedIgnoreR18Title'\)\}/)
+  assert.match(locales[1].promptFilter.adaptiveReview.trustedIgnoreR18Title, /R18/)
+  assert.match(locales[1].promptFilter.adaptiveReview.trustedIgnoreR18Description, /翻译请求/)
+  for (const locale of locales) {
+    assert.equal(typeof locale.promptFilter.adaptiveReview.trustedIgnoreR18Title, 'string')
+    assert.equal(typeof locale.promptFilter.adaptiveReview.trustedIgnoreR18Description, 'string')
+    assert.equal(typeof locale.promptFilter.enabledFeatures.trustedIgnoreR18, 'string')
+    assert.equal(typeof locale.promptFilter.risk.trust.events.r18_ignored, 'string')
+  }
+})

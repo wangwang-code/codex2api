@@ -344,6 +344,7 @@ func (h *Handler) evaluatePromptGuardEnvelope(c *gin.Context, cfg promptfilter.C
 				decision.ReasonCode = "adaptive_trust_review_bypass"
 				h.recordPromptRiskTrustBypass(c, policy, subjectKey, promptRiskTrustBypassedSignalNames(decision, verdict))
 			} else {
+				localVerdict := verdict
 				localTrustRisk := trusted && promptRiskTrustShouldSuspend(decision, verdict)
 				verdict = h.reviewPromptFilterVerdict(ctx, reviewText, verdict, cfg)
 				if trusted && verdict.ReviewError != "" {
@@ -357,7 +358,16 @@ func (h *Handler) evaluatePromptGuardEnvelope(c *gin.Context, cfg promptfilter.C
 				if compatibilityBlock {
 					verdict = retainPromptGuardAuxiliaryCompatibilityBlock(verdict)
 				}
-				if trusted && !localTrustRisk && verdict.ReviewModel != "" && verdict.ReviewError == "" && !verdict.ReviewFlagged && verdict.Action == promptfilter.ActionAllow {
+				r18Ignored := false
+				if trusted && promptRiskTrustCanIgnoreR18(cfg, localVerdict, verdict, reviewText) {
+					verdict.Action = promptfilter.ActionAllow
+					verdict.ReviewIgnoredR18 = true
+					verdict.Reason = "adaptive trusted profile ignored R18 review flag"
+					decision.ReasonCode = "adaptive_trust_r18_bypass"
+					r18Ignored = true
+					h.recordPromptRiskTrustR18Ignored(c, policy, subjectKey)
+				}
+				if trusted && !localTrustRisk && !r18Ignored && promptRiskTrustReviewPassed(verdict) {
 					h.recordPromptRiskTrustModelReview(c, policy, subjectKey)
 				}
 				reviewTrustRisk := promptRiskTrustReviewShouldSuspend(verdict)
@@ -518,6 +528,7 @@ func (h *Handler) evaluateLegacyPromptGuard(c *gin.Context, ctx context.Context,
 			verdict.Reason = "adaptive trusted profile bypassed synchronous model review"
 			h.recordPromptRiskTrustBypass(c, policy, subjectKey, nil)
 		} else {
+			localVerdict := verdict
 			localTrustRisk := trusted && (verdict.Action != promptfilter.ActionAllow || verdict.Score > 0 || verdict.RawScore > 0 || len(verdict.Matched) > 0)
 			verdict = h.reviewPromptFilterVerdict(ctx, text, verdict, cfg)
 			if trusted && verdict.ReviewError != "" {
@@ -528,8 +539,16 @@ func (h *Handler) evaluateLegacyPromptGuard(c *gin.Context, ctx context.Context,
 			if terminalBypassed {
 				localTrustRisk = false
 			}
+			r18Ignored := false
+			if trusted && promptRiskTrustCanIgnoreR18(cfg, localVerdict, verdict, text) {
+				verdict.Action = promptfilter.ActionAllow
+				verdict.ReviewIgnoredR18 = true
+				verdict.Reason = "adaptive trusted profile ignored R18 review flag"
+				r18Ignored = true
+				h.recordPromptRiskTrustR18Ignored(c, policy, subjectKey)
+			}
 			verdict = promptfilter.ApplyReviewMode(verdict, cfg.Mode)
-			if trusted && !localTrustRisk && verdict.ReviewModel != "" && verdict.ReviewError == "" && !verdict.ReviewFlagged && verdict.Action == promptfilter.ActionAllow {
+			if trusted && !localTrustRisk && !r18Ignored && promptRiskTrustReviewPassed(verdict) {
 				h.recordPromptRiskTrustModelReview(c, policy, subjectKey)
 			}
 			reviewTrustRisk := promptRiskTrustReviewShouldSuspend(verdict)
@@ -563,6 +582,8 @@ func (h *Handler) evaluateLegacyPromptGuard(c *gin.Context, ctx context.Context,
 		decision.ReasonCode = "terminal_policy_match"
 	} else if decision.Action == promptfilter.ActionBlock {
 		decision.ReasonCode = "prompt_policy_match"
+	} else if verdict.ReviewIgnoredR18 {
+		decision.ReasonCode = "adaptive_trust_r18_bypass"
 	} else if decision.Action == promptfilter.ActionWarn {
 		decision.ReasonCode = "prompt_policy_warning"
 	}

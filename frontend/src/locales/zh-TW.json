@@ -781,7 +781,9 @@
       "title": "自適應模型審核",
       "description": "新使用者先完整複核；已簽名人員在持續低風險後自動減少同步 DS 請求。本地規則與會話關聯始終執行，命中、CY 或風險上升會立即恢復完整複核。",
       "defaults": "目前策略：{{minClean}} 次乾淨複核且觀察滿 {{hours}} 小時後生效；{{sample}}% 週期抽檢，最長 {{forceHours}} 小時強制複核一次。",
-      "activeBadge": "低風險人員自適應降頻"
+      "activeBadge": "低風險人員自適應降頻",
+      "trustedIgnoreR18Title": "已授信主體忽略 R18 複核",
+      "trustedIgnoreR18Description": "開啟後，處於有效授信期內的主體（人工、預授信或自動）即使模型複核明確標記 R18，也允許翻譯請求繼續；本地規則、終局攔截與非 R18 命中仍照常生效。"
     },
     "expertSettingsSummary": "底層與相容設定",
     "advancedFeatureCount": "已啟用 {{count}} 項底層能力",
@@ -796,7 +798,8 @@
       "attachment": "附件解析",
       "output": "串流輸出掃描",
       "intelligence": "規則情報任務",
-      "adaptiveReview": "自適應模型審核"
+      "adaptiveReview": "自適應模型審核",
+      "trustedIgnoreR18": "已授信忽略 R18 複核"
     },
     "reviewKeyCount": "{{count}} 個審核 Key",
     "applyRecommended": "套用建議完整防護",
@@ -1172,6 +1175,7 @@
           "expired": "到期失效",
           "bypass_used": "乾淨請求略過同步複核",
           "model_reviewed": "週期模型複核通過",
+          "r18_ignored": "已授信忽略 R18 複核",
           "evaluated": "週期評判"
         }
       },

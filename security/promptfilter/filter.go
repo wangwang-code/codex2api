@@ -136,6 +136,10 @@ type Verdict struct {
 	ReviewRequestMode   string   `json:"review_request_mode,omitempty"`
 	ReviewLatencyMS     *int64   `json:"review_latency_ms,omitempty"`
 	ReviewIsR18         *bool    `json:"review_is_r18,omitempty"`
+	// ReviewIgnoredR18 marks a reviewer R18 flag that was allowed through for
+	// an actively trusted subject. ReviewFlagged stays true so the audit log
+	// still records what the reviewer decided.
+	ReviewIgnoredR18 bool `json:"review_ignored_r18,omitempty"`
 }
 
 type Engine struct {

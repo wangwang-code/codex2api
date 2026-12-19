@@ -75,9 +75,9 @@ func TestPromptRiskAdaptiveTrustRejectsNonPersonAndPermanentGrant(t *testing.T) 
 	}
 	if _, err := db.UpsertPromptRiskTrustPolicy(ctx, PromptRiskTrustPolicyInput{
 		SubjectType: PromptRiskSubjectNewAPIUser, SubjectKey: "person", Reason: "too long", RiskThreshold: 35,
-		ValidUntil: time.Now().UTC().Add(31 * 24 * time.Hour),
+		ValidUntil: time.Now().UTC().Add(3651 * 24 * time.Hour),
 	}); err == nil {
-		t.Fatal("permanent-like trust grant unexpectedly succeeded")
+		t.Fatal("trust grant beyond the 3650-day limit unexpectedly succeeded")
 	}
 }
 

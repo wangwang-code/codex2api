@@ -3103,6 +3103,7 @@
           "expired": "到期失效",
           "bypass_used": "干净请求跳过同步复核",
           "model_reviewed": "周期模型复核通过",
+          "r18_ignored": "已授信忽略 R18 复核",
           "evaluated": "周期评判"
         }
       },
@@ -3184,7 +3185,9 @@
       "title": "自适应模型审核",
       "description": "新用户先完整复核；已签名人员在持续低风险后自动减少同步 DS 请求。本地规则与会话关联始终运行，命中、CY 或风险上升会立即恢复完整复核。",
       "defaults": "当前策略：{{minClean}} 次干净复核且观察满 {{hours}} 小时后生效；{{sample}}% 周期抽检，最长 {{forceHours}} 小时强制复核一次。",
-      "activeBadge": "低风险人员自适应降频"
+      "activeBadge": "低风险人员自适应降频",
+      "trustedIgnoreR18Title": "已授信主体忽略 R18 复核",
+      "trustedIgnoreR18Description": "开启后，处于有效授信期内的主体（人工、预授信或自动）即使模型复核明确标记 R18，也允许翻译请求继续；本地规则、终局拦截和非 R18 命中仍照常生效。"
     },
     "expertSettingsSummary": "底层与兼容设置",
     "advancedFeatureCount": "{{count}} 项底层能力启用",
@@ -3199,7 +3202,8 @@
       "attachment": "附件解析",
       "output": "流式输出扫描",
       "intelligence": "规则情报任务",
-      "adaptiveReview": "自适应模型审核"
+      "adaptiveReview": "自适应模型审核",
+      "trustedIgnoreR18": "已授信忽略 R18 复核"
     },
     "reviewKeyCount": "{{count}} 个审核 Key",
     "applyRecommended": "应用推荐完整防护",

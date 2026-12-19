@@ -5,6 +5,7 @@ import (
 	"hash/crc32"
 	"log"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -93,8 +94,37 @@ func promptRiskTrustShouldSuspend(decision promptfilter.Decision, verdict prompt
 		len(verdict.Matched) > 0
 }
 
+// promptRiskTrustCanIgnoreR18 reports whether the reviewer's only blocking
+// evidence is an explicit R18 flag that the operator lets trusted subjects
+// proceed through. Local deterministic evidence is never waived: a local hit,
+// strict/terminal rule, or sidecar failure keeps the request blocked.
+func promptRiskTrustCanIgnoreR18(cfg promptfilter.Config, local promptfilter.Verdict, reviewed promptfilter.Verdict, reviewText string) bool {
+	if !cfg.Advanced.AdaptiveReview.TrustedIgnoreR18 || strings.TrimSpace(reviewText) == "" {
+		return false
+	}
+	if !reviewed.Reviewed || reviewed.ReviewError != "" || !reviewed.ReviewFlagged || reviewed.Action != promptfilter.ActionBlock {
+		return false
+	}
+	if reviewed.ReviewIsR18 == nil || !*reviewed.ReviewIsR18 {
+		return false
+	}
+	if local.Action != promptfilter.ActionAllow || local.Score > 0 || local.RawScore > 0 || len(local.Matched) > 0 ||
+		local.StrictHit || local.TerminalStrictHit || local.TerminalCategoryHit || local.SensitiveIntent || local.ReviewError != "" {
+		return false
+	}
+	return true
+}
+
+func promptRiskTrustReviewPassed(verdict promptfilter.Verdict) bool {
+	return verdict.ReviewModel != "" && verdict.ReviewError == "" && verdict.Action == promptfilter.ActionAllow &&
+		(!verdict.ReviewFlagged || verdict.ReviewIgnoredR18)
+}
+
 func promptRiskTrustReviewShouldSuspend(verdict promptfilter.Verdict) bool {
-	return verdict.ReviewError == "" && (verdict.ReviewFlagged || verdict.Action == promptfilter.ActionBlock)
+	if verdict.ReviewError != "" || verdict.ReviewIgnoredR18 {
+		return false
+	}
+	return verdict.ReviewFlagged || verdict.Action == promptfilter.ActionBlock
 }
 
 func promptRiskTrustReviewRequired(c *gin.Context, cfg promptfilter.Config, policy database.PromptRiskTrustPolicy, subjectKey string) bool {
@@ -219,6 +249,25 @@ func (h *Handler) recordPromptRiskTrustModelReview(c *gin.Context, policy databa
 	h.db.RunBackgroundTask(func(ctx context.Context) {
 		if err := h.db.RecordPromptRiskTrustModelReview(ctx, policy.ID, policy.SubjectType, subjectKey, requestIDHash); err != nil {
 			log.Printf("record adaptive prompt trust model review failed policy=%d subject=%s: %v", policy.ID, subjectKey, err)
+		}
+	})
+}
+
+func (h *Handler) recordPromptRiskTrustR18Ignored(c *gin.Context, policy database.PromptRiskTrustPolicy, subjectKey string) {
+	if h == nil || h.store == nil || policy.ID <= 0 || subjectKey == "" {
+		return
+	}
+	now := time.Now().UTC()
+	// Advance the forced-review clock in the runtime snapshot immediately so
+	// subsequent R18 requests do not re-enter full review on every call.
+	h.store.RecordPromptRiskTrustModelReview(subjectKey, now)
+	if h.db == nil {
+		return
+	}
+	requestIDHash := promptfilter.StableEvidenceFingerprint("adaptive-trust-r18-ignored", ensurePromptPolicyRequestCorrelationID(c))
+	h.db.RunBackgroundTask(func(ctx context.Context) {
+		if err := h.db.RecordPromptRiskTrustR18Ignored(ctx, policy.ID, policy.SubjectType, subjectKey, requestIDHash); err != nil {
+			log.Printf("record adaptive prompt trust R18 ignore failed policy=%d subject=%s: %v", policy.ID, subjectKey, err)
 		}
 	})
 }

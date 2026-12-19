@@ -224,6 +224,10 @@ type AdaptiveReviewConfig struct {
 	TrustDurationHours         int  `json:"trust_duration_hours"`
 	ReactivationCleanReviews   int  `json:"reactivation_clean_reviews"`
 	ReactivationCooldownHours  int  `json:"reactivation_cooldown_hours"`
+	// TrustedIgnoreR18 lets an actively trusted subject continue when the only
+	// blocking evidence is the review model's explicit R18 flag. Local rules,
+	// terminal hits, and non-R18 review flags are never waived. Off by default.
+	TrustedIgnoreR18 bool `json:"trusted_ignore_r18"`
 }
 
 type SidecarConfig struct {
